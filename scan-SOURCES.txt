@@ -1,0 +1,22 @@
+PaddleOCR PP-OCRv5 model weights and recognition dictionaries
+https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx
+https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx
+https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_onnx
+Apache-2.0. Dictionaries converted from the published YAML to JSON.
+
+MNIST-12 neural network
+https://github.com/onnx/models/tree/main/validated/vision/classification/mnist
+Apache-2.0 (ONNX Model Zoo).
+
+ONNX Runtime Web 1.22.0
+https://www.npmjs.com/package/onnxruntime-web/v/1.22.0
+MIT. Includes components with separate notices.
+
+OpenCV.js 4.11.0
+https://www.npmjs.com/package/@techstark/opencv-js/v/4.11.0-release.1
+Apache-2.0.
+
+zxing-wasm (reader) and ZXing-C++
+https://www.npmjs.com/package/zxing-wasm
+https://github.com/zxing-cpp/zxing-cpp
+MIT wrapper and Apache-2.0 decoder.
