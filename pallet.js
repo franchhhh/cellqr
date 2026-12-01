@@ -1,4 +1,227 @@
-(()=>{'use strict';const $=id=>document.getElementById('pa'+id),key='cellqr-pallet-v14';let state={addr:'',rows:[]},stream=null,worker=null,busy=false,editing=null;try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.rows))state=x}catch{};const msg=t=>$('Status').textContent=t;const digits=s=>String(s).trim().replace(/^0+/,'');function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{msg('Не удалось сохранить локально')}}function draw(){const groups=new Map();for(const r of state.rows){if(!r.supply)continue;const k=JSON.stringify([r.supply,r.bad,r.parent]);groups.set(k,(groups.get(k)||0)+1)}$('Count').textContent=`Коробок: ${state.rows.length} · Поставок: ${new Set(state.rows.map(r=>r.supply).filter(Boolean)).size} · Брак: ${state.rows.filter(r=>r.bad).length}`;$('Out').value=[state.addr,...Array.from(groups,([k,n])=>{const [s,b,p]=JSON.parse(k);return s+(n>1?' '+n+'к':'')+(b?' брак':'')+(p?' р '+p:'')})].filter(Boolean).join('\n');$('Ans').value=state.rows.map(r=>r.an).join('\n');$('Rows').replaceChildren();for(const r of state.rows){const el=document.createElement('div');el.className='item';const t=document.createElement('span');t.textContent=r.an+' · '+(r.supply||'ПУО не прочитан')+(r.bad?' брак':'')+(r.parent?' р '+r.parent:'');const b=document.createElement('button');b.textContent='Изменить';b.onclick=()=>{stop();editing=r.an;fill(r);$('Edit').classList.remove('hidden');$('Edit').open=true;$('An').scrollIntoView({block:'center'})};const d=document.createElement('button');d.textContent='Удалить';d.onclick=()=>{if(confirm('Удалить '+r.an+'?')){state.rows=state.rows.filter(x=>x.an!==r.an);if(editing===r.an)clear();save();draw()}};el.append(t,b,d);$('Rows').append(el)}}function fill(r){$('An').value=r.an||'';$('Supply').value=r.supply||'';$('Parent').value=r.parent||'';$('Bad').checked=!!r.bad}function clear(){editing=null;fill({});$('Edit').open=false;$('Edit').classList.add('hidden')} $('Addr').value=state.addr;$('Addr').oninput=()=>{state.addr=$('Addr').value.trim().toUpperCase();save();draw()};$('Add').onclick=()=>{const r={an:$('An').value.trim().toUpperCase(),supply:digits($('Supply').value),parent:digits($('Parent').value),bad:$('Bad').checked};if(!/^AN\d{10}$/.test(r.an)||!/^\d{7}$/.test(r.supply)||(r.parent&&!/^\d{7}$/.test(r.parent)))return msg('Проверьте AN и семизначные номера поставок');if(state.rows.some(x=>x.an===r.an&&x.an!==editing))return msg('Дубль: эта AN уже добавлена');if(editing)state.rows=state.rows.map(x=>x.an===editing?r:x);else state.rows.push(r);clear();save();draw();msg('Добавлено: '+r.an);try{navigator.vibrate?.(80)}catch{}};let epoch=0,audio=null,lastCandidate=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));function signal(){try{navigator.vibrate?.(100);if(audio){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1050;g.gain.value=.18;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.13)}}catch{}}function stop(){epoch++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('Video').srcObject=null;for(const x of ['View','Stop'])$(x).classList.add('hidden');$('Start').classList.remove('hidden');lastCandidate=null}function load(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})}let init=null;function ready(){return init||(init=(async()=>{if(!window.jsQR)await load('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js');if(!window.Tesseract)await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');worker=await Tesseract.createWorker('rus+eng');await worker.setParameters({tessedit_pageseg_mode:'11'})})().catch(e=>{init=null;throw e}))}function frame(){const v=$('Video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;if(!c.width)return null;c.getContext('2d').drawImage(v,0,0);return c}function qrOf(c){const im=c.getContext('2d').getImageData(0,0,c.width,c.height);return jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'})}function parse(text){const t=text.toUpperCase();const pu=t.match(/(?:П\s*[УY]\s*[ОO0]|PUO)\s*[:.;]?\s*((?:0\s*)*\d(?:\s*\d){6})(?!\s*\d)/);const parent=t.match(/(?:^|\n|\s)[РPR]\s*[.:,]?\s*((?:\d\s*){7})(?!\d)/);return {supply:pu?digits(pu[1].replace(/\s/g,'')):'',parent:parent?.[1]?.replace(/\s/g,'')||'',bad:/Б\s*Р\s*А\s*К/.test(t)}}// Rectify the label relative to the QR corners, including rotated labels.
-function region(c,q,x,y,w,h,scale=3){const l=q.location,a=l.topLeftCorner,b=l.topRightCorner,d=l.bottomLeftCorner;const ux=(b.x-a.x),uy=(b.y-a.y),vx=(d.x-a.x),vy=(d.y-a.y);const det=ux*vy-uy*vx;if(Math.abs(det)<1)throw Error('QR geometry');const k=Math.max(160,Math.min(360,Math.hypot(ux,uy)*scale));const out=document.createElement('canvas');out.width=Math.ceil(w*k);out.height=Math.ceil(h*k);const g=out.getContext('2d');g.fillStyle='white';g.fillRect(0,0,out.width,out.height);g.setTransform(k*vy/det,-k*uy/det,-k*vx/det,k*ux/det,k*(-vy*a.x+vx*a.y)/det-x*k,k*(uy*a.x-ux*a.y)/det-y*k);g.drawImage(c,0,0);g.resetTransform();const im=g.getImageData(0,0,out.width,out.height);for(let i=0;i<im.data.length;i+=4){const v=Math.max(0,Math.min(255,(im.data[i]*.299+im.data[i+1]*.587+im.data[i+2]*.114-125)*1.6+125));im.data[i]=im.data[i+1]=im.data[i+2]=v}g.putImageData(im,0,0);return out}
-async function readLabel(c,q){let supply='',parent='',bad=false;await worker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});for(const box of [[-1.65,-.48,2.85,.49],[-1.85,-.65,3.15,.65]]){const line=await worker.recognize(region(c,q,...box));const raw=line.data.text.replace(/\s/g,'');if(/^0{1,5}[1-9]\d{6}$/.test(raw)){supply=digits(raw);break}}await worker.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});if(!supply){const label=await worker.recognize(region(c,q,-1.85,-.95,3.05,1.05));supply=parse(label.data.text).supply}for(const box of [[-2.1,-3.3,3.6,2.35],[-2.1,1.05,3.6,2.8]]){const crop=region(c,q,...box,2);const extra=await worker.recognize(crop);const r=parse(extra.data.text);parent=parent||r.parent;bad=bad||r.bad;if(!parent){await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:''});const second=await worker.recognize(crop);const z=parse(second.data.text);parent=z.parent||parent;bad=bad||z.bad;await worker.setParameters({tessedit_pageseg_mode:'11'})}}return {supply,parent,bad}}
-const queue=[],pending=new Set(),attempts=new Map();let failed=0;function progress(){ $('Count').textContent += ` · В обработке: ${pending.size} · Без ПУО: ${state.rows.filter(r=>!r.supply).length}` }async function drain(){if(busy)return;busy=true;while(queue.length){const {c,q,an}=queue.shift();try{const r=await readLabel(c,q);const old=state.rows.find(x=>x.an===an);if(old){old.supply=old.supply||r.supply;old.parent=old.parent||r.parent;old.bad=old.bad||r.bad;save()}}catch(e){failed++}finally{pending.delete(an);draw();progress()}}busy=false}async function loop(token){while(token===epoch&&stream){try{const c=frame();if(c){const q=qrOf(c),an=q?.data.trim().toUpperCase();if(/^AN\d{10}$/.test(an||'')){let row=state.rows.find(r=>r.an===an);if(!row){row={an,supply:'',parent:'',bad:false};state.rows.push(row);save();signal();msg('AN записана: '+an+' — следующая коробка');draw();progress()}if(!pending.has(an)&&(!attempts.has(an)||(!row.supply&&attempts.get(an)<3))){attempts.set(an,(attempts.get(an)||0)+1);pending.add(an);queue.push({c,q,an});draw();progress();drain()}}}await wait(65)}catch(e){msg('Ошибка камеры');stop();return}}} $('Start').onclick=async()=>{stop();clear();const token=epoch;try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){audio=audio||new AC();audio.resume().catch(()=>{})}if(!navigator.mediaDevices?.getUserMedia)throw Error('camera');const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});if(token!==epoch){st.getTracks().forEach(t=>t.stop());return}stream=st;$('Video').srcObject=stream;$('View').classList.remove('hidden');$('Stop').classList.remove('hidden');$('Start').classList.add('hidden');await $('Video').play();msg('Загрузка распознавания…');await ready();if(token===epoch){if(token===epoch)loop(token)}}catch(e){if(token===epoch){stop();msg('Камера или OCR недоступны. Проверьте разрешение камеры и интернет.')}}};$('Stop').onclick=()=>{stop();msg(pending.size?'Камера остановлена, обработка продолжается':'Сканирование завершено')};document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='pallet')stop()}));window.addEventListener('pagehide',stop);async function copy(id){try{await navigator.clipboard.writeText($(id).value);msg('Скопировано')}catch{$(id).focus();$(id).select();msg('Выберите «Копировать» в меню iPhone')}}$('Copy').onclick=()=>{if(pending.size)return msg('Дождитесь обработки всех кадров');if(state.rows.some(r=>!r.supply))return msg('Есть AN без ПУО — проверьте список коробок');if(!state.addr||!state.rows.length)return msg('Укажите адрес и добавьте коробки');copy('Out')};$('CopyAn').onclick=()=>pending.size?msg('Дождитесь обработки всех кадров'):copy('Ans');$('Reset').onclick=()=>{if(busy)return;if(confirm('Очистить весь сборник?')){attempts.clear();state={addr:'',rows:[]};$('Addr').value='';clear();save();draw();msg('Новый сборник')}};draw()})();
+(()=>{'use strict';const $=id=>document.getElementById('pa'+id),key='cellqr-pallet-v14';let state={addr:'',rows:[]},stream=null,busy=false,editing=null;try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.rows))state=x}catch{};const msg=t=>$('Status').textContent=t;const digits=s=>String(s).trim().replace(/^0+/,'');function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{msg('Не удалось сохранить локально')}}function draw(){const groups=new Map();for(const r of state.rows){if(!r.supply)continue;const k=JSON.stringify([r.supply,r.bad,r.parent]);groups.set(k,(groups.get(k)||0)+1)}$('Count').textContent=`Коробок: ${state.rows.length} · Поставок: ${new Set(state.rows.map(r=>r.supply).filter(Boolean)).size} · Брак: ${state.rows.filter(r=>r.bad).length}`;$('Out').value=[state.addr,...Array.from(groups,([k,n])=>{const [s,b,p]=JSON.parse(k);return s+(n>1?' '+n+'к':'')+(b?' брак':'')+(p?' р '+p:'')})].filter(Boolean).join('\n');$('Ans').value=state.rows.map(r=>r.an).join('\n');$('Rows').replaceChildren();for(const r of state.rows){const el=document.createElement('div');el.className='item';const t=document.createElement('span');t.textContent=r.an+' · '+(r.uncertain?'Пересканировать':r.supply||'ПУО не прочитан')+(r.bad?' брак':'')+(r.parent?' р '+r.parent:'');const b=document.createElement('button');b.textContent='Изменить';b.onclick=()=>{stop();editing=r.an;fill(r);$('Edit').classList.remove('hidden');$('Edit').open=true;$('An').scrollIntoView({block:'center'})};const d=document.createElement('button');d.textContent='Удалить';d.onclick=()=>{if(confirm('Удалить '+r.an+'?')){jobs.delete(r.an);attempts.delete(r.an);state.rows=state.rows.filter(x=>x.an!==r.an);if(editing===r.an)clear();save();draw()}};el.append(t,b,d);$('Rows').append(el)}}function fill(r){$('An').value=r.an||'';$('Supply').value=r.supply||'';$('Parent').value=r.parent||'';$('Bad').checked=!!r.bad}function clear(){editing=null;fill({});$('Edit').open=false;$('Edit').classList.add('hidden')} $('Addr').value=state.addr;$('Addr').oninput=()=>{state.addr=$('Addr').value.trim().toUpperCase();save();draw()};$('Add').onclick=()=>{const r={an:$('An').value.trim().toUpperCase(),supply:digits($('Supply').value),parent:digits($('Parent').value),bad:$('Bad').checked,scanVersion:1};if(!/^AN\d{10}$/.test(r.an)||!/^\d{7}$/.test(r.supply)||(r.parent&&!/^\d{7}$/.test(r.parent)))return msg('Проверьте AN и семизначные номера поставок');if(state.rows.some(x=>x.an===r.an&&x.an!==editing))return msg('Дубль: эта AN уже добавлена');if(editing)jobs.delete(editing);if(editing)state.rows=state.rows.map(x=>x.an===editing?r:x);else state.rows.push(r);clear();save();draw();msg('Сохранено: '+r.an);signal()};
+let epoch = 0;
+let audio;
+let labelRPC, qrRPC;
+const queue = [];
+const jobs = new Map();
+const attempts = new Map();
+
+function signal() {
+  try {
+    navigator.vibrate?.(80);
+    if (!audio || audio.state !== 'running') return;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.value = 1050;
+    gain.gain.value = 0.18;
+    oscillator.connect(gain);
+    gain.connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.13);
+  } catch {}
+}
+
+function stop() {
+  epoch++;
+  stream?.getTracks().forEach(track => track.stop());
+  stream = null;
+  $('Video').srcObject = null;
+  $('View').classList.add('hidden');
+  $('Stop').classList.add('hidden');
+  $('Start').classList.remove('hidden');
+}
+
+function connectWorker(url) {
+  const instance = new Worker(url);
+  const requests = new Map();
+  let nextId = 0;
+  let failure;
+  instance.onmessage = ({ data: { id, result, error } }) => {
+    const complete = requests.get(id);
+    if (!complete) return;
+    requests.delete(id);
+    if (error) complete.reject(new Error(error));
+    else complete.resolve(result);
+  };
+  instance.onerror = event => {
+    failure = new Error(event.message || 'Ошибка распознавания');
+    instance.terminate();
+    for (const complete of requests.values()) complete.reject(failure);
+    requests.clear();
+  };
+  return (frame, qr) => new Promise((resolve, reject) => {
+    if (failure) return reject(failure);
+    const id = ++nextId;
+    requests.set(id, {resolve, reject});
+    try {
+      instance.postMessage({id, frame, qr}, frame ? [frame.data.buffer] : []);
+    } catch (error) {
+      requests.delete(id);
+      reject(error);
+    }
+  });
+}
+
+function readers() {
+  labelRPC ||= connectWorker('./scan-label-worker.js?v=1');
+  qrRPC ||= connectWorker('./scan-qr-worker.js?v=1');
+}
+
+function drawFrame(video, limit, canvas) {
+  const sourceWidth = video.videoWidth || video.width;
+  const sourceHeight = video.videoHeight || video.height;
+  const scale = Math.min(1, limit / Math.max(sourceWidth, sourceHeight));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const context = canvas.getContext('2d', {willReadFrequently:true});
+  context.drawImage(video, 0, 0, width, height);
+}
+
+function pixels(canvas) {
+  return canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
+}
+
+function refresh() {
+  draw();
+  const unresolved = state.rows.filter(row => !row.supply || row.uncertain).length;
+  $('Count').textContent += ` · В обработке: ${jobs.size} · На повторное считывание: ${unresolved}`;
+}
+
+function addAN(an) {
+  const old = state.rows.find(row => row.an === an);
+  if (old) return old;
+  const row = { an, supply:'', parent:'', bad:false, uncertain:true };
+  state.rows.push(row);
+  save();
+  signal();
+  msg('AN записана: ' + an + ' — следующая коробка');
+  return row;
+}
+
+function applyResult(row, result) {
+  if (!result || row.an !== result.an) return;
+  if (result.supply) row.supply = result.supply;
+  if (result.parent && !result.uncertain) row.parent = result.parent;
+  row.bad ||= result.bad;
+  row.uncertain = Boolean(result.uncertain);
+  row.scanVersion = 1;
+  save();
+  if (row.uncertain || !row.supply) msg('Наведите ещё раз на обе наклейки ' + row.an);
+}
+
+async function drain() {
+  if (busy) return;
+  busy = true;
+  try {
+    while (queue.length) {
+      const job = queue.shift();
+      if (jobs.get(job.key) !== job) continue;
+      try {
+        const result = await labelRPC(job.frame,job.qr);
+        if (jobs.get(job.key) !== job || !result) continue;
+        if (job.row) applyResult(job.row,result);
+        else if (result.supply) {
+          const old=state.rows.find(row=>row.an===result.an);
+          if (!old || old.scanVersion !== 1 || old.uncertain || !old.supply) applyResult(addAN(result.an),result);
+        }
+      } catch {
+        if (jobs.get(job.key) === job) msg('Распознавание недоступно. Записанные AN сохранены.');
+      } finally {
+        if (jobs.get(job.key) === job) jobs.delete(job.key);
+        refresh();
+      }
+    }
+  } finally { busy = false; }
+}
+
+function enqueue(key,row,frame,qr) {
+  const job = {key,row,frame,qr};
+  jobs.set(key,job);
+  queue.push(job);
+  refresh();
+  void drain();
+}
+
+function scan(token) {
+  const quick = document.createElement('canvas');
+  const capture = document.createElement('canvas');
+  let lastFrameTime = -1;
+  let lastRun = -Infinity;
+  let lastQR = performance.now();
+  let lastFallback = lastQR;
+  let waiting = false;
+  let pass = 0;
+  async function tick(now) {
+    if (token !== epoch || !stream) return;
+    requestAnimationFrame(tick);
+    const video = $('Video');
+    if (waiting || now - lastRun < 115 || video.readyState < 2 || video.currentTime === lastFrameTime) return;
+    lastFrameTime = video.currentTime;
+    lastRun = now;
+    waiting = true;
+    try {
+      const limit = pass++ % 4 === 3 ? 1440 : 800;
+      // Preserve the same frame used to find the QR so text cannot come from the next box.
+      drawFrame(video,1800,capture);
+      drawFrame(capture,limit,quick);
+      const q = await qrRPC(pixels(quick));
+      if (token !== epoch) return;
+      if (q) {
+        lastQR = now;
+        const row = state.rows.find(item=>item.an===q.an);
+        if (jobs.size >= 8 || jobs.has(q.an) || row && row.scanVersion === 1 && row.supply && !row.uncertain) return;
+        const attempt = attempts.get(q.an);
+        if (attempt && (attempt.count >= 2 || now-attempt.time<1100)) return;
+        attempts.set(q.an,{count:(attempt?.count||0)+1,time:now});
+        enqueue(q.an,row||addAN(q.an),pixels(capture),q);
+      } else if (now-lastQR>1800 && now-lastFallback>3000 && jobs.size===0) {
+        lastFallback=now;
+        enqueue('printed',null,pixels(capture),null);
+      }
+    } catch {
+      if (token === epoch) msg('Кадр не обработан. Наведите камеру снова.');
+    } finally { waiting = false; }
+  }
+  requestAnimationFrame(tick);
+}
+
+$('Start').onclick = async () => {
+  stop();
+  clear();
+  attempts.clear();
+  const token = epoch;
+  $('Start').classList.add('hidden');
+  $('Stop').classList.remove('hidden');
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (Audio) {
+      try { audio ||= new Audio(); audio.resume().catch(()=>{}); } catch {}
+    }
+    readers();
+    msg('Открываю камеру…');
+    labelRPC().catch(()=>{if(token===epoch)msg('Не удалось загрузить распознавание этикеток.');});
+    const camera=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false
+    });
+    if (token !== epoch) {
+      camera.getTracks().forEach(track=>track.stop());
+      return;
+    }
+    stream=camera;
+    $('Video').srcObject=stream;
+    $('View').classList.remove('hidden');
+    await $('Video').play();
+    if (token !== epoch) return;
+    msg('Наведите камеру на обе наклейки коробки');
+    scan(token);
+  } catch {
+    if (token !== epoch) return;
+    stop();
+    msg('Камера недоступна. Проверьте разрешение камеры.');
+  }
+};
+$('Stop').onclick=()=>{stop();msg(jobs.size?'Камера остановлена, обработка продолжается':'Сканирование завершено')};document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='pallet')stop()}));window.addEventListener('pagehide',stop);async function copy(id){try{await navigator.clipboard.writeText($(id).value);msg('Скопировано')}catch{$(id).focus();$(id).select();msg('Выберите «Копировать» в меню iPhone')}}$('Copy').onclick=()=>{if(jobs.size)return msg('Дождитесь обработки всех кадров');if(state.rows.some(r=>!r.supply||r.uncertain))return msg('Есть коробки на повторное считывание');if(!state.addr||!state.rows.length)return msg('Укажите адрес и добавьте коробки');copy('Out')};$('CopyAn').onclick=()=>jobs.size?msg('Дождитесь обработки всех кадров'):copy('Ans');$('Reset').onclick=()=>{if(confirm('Очистить весь сборник?')){stop();jobs.clear();queue.length=0;attempts.clear();state={addr:'',rows:[]};$('Addr').value='';clear();save();draw();msg('Новый сборник')}};refresh()})();
