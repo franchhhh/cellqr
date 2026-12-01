@@ -19,7 +19,91 @@
 .button.danger{background:#ac263c;color:white;border:1px solid #d34458}
 @media(max-height:730px){#manual .qrbox{width:122px;height:122px}#manual .center{height:128px;min-height:128px}#manual .keys button{min-height:45px}#manual .screen{height:72px;min-height:72px}}
 @media print{@page{size:100mm 100mm;margin:0}body>*{display:none!important}body>#cellPrintSheet{display:flex!important;width:100mm;height:100mm;align-items:center;justify-content:center;background:white;color:black;font-family:Arial,sans-serif;font-weight:900;box-sizing:border-box;overflow:hidden}}
-.nav{flex-wrap:wrap}.nav button:not(.hidden){min-width:42%}#pallet video{width:100%;border-radius:12px;max-height:300px}#pallet label{display:grid;gap:5px}#pallet .item{flex-wrap:wrap}#pallet textarea{min-height:110px}</style><link rel="stylesheet" href="walk.css?v=9"></head><body><main><header><div><h1>▦ CELL QR</h1><small>Генератор складских ячеек</small></div><button id="printerSettings" type="button" class="button secondary" aria-label="Настройки">⚙</button></header><nav class="nav"><button data-tab="manual" class="current">Генератор</button><button data-tab="list">Свободные</button><button data-tab="walk">Обход</button><button data-tab="pallet">Сборники</button><button data-tab="printer" class="hidden" tabindex="-1">Печать</button></nav><div class="panel visible" id="manual"><section class="types" id="types"><button class="active" data-type="ANO-CON">ANO-CON</button><button data-type="K09">K09</button><button data-type="K10">K10</button></section><section class="screen"><div class="over">НОМЕР ЯЧЕЙКИ</div><div class="display"><span id="value">ANO-CON</span><span class="cursor">▏</span></div></section><div class="center"><div class="qrbox" id="qr"><div class="placeholder">Введите номер<br>для создания QR</div></div><p class="hint"></p></div><section class="keys" id="keys" aria-label="Сенсорная клавиатура"></section><section class="actions"><button id="clear" type="button">Очистить</button><button class="primary" id="fullscreen" type="button">⛶ Увеличить QR</button></section></div>
+.nav{flex-wrap:wrap}.nav button:not(.hidden){min-width:42%}
+#pallet {
+  --pallet-line: #283c57;
+  --pallet-muted: #a4b7cf;
+  --pallet-panel: #111f34;
+}
+#pallet.visible { display: grid; gap: 12px; }
+#pallet .pallet-address, #pallet .pallet-summary, #pallet .pallet-details {
+  border: 1px solid var(--pallet-line);
+  border-radius: 17px;
+  background: var(--pallet-panel);
+}
+#pallet label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: var(--pallet-muted); }
+#pallet .pallet-address { padding: 11px 14px; gap: 2px; }
+#pallet .pallet-address input {
+  background: transparent; border: 0; padding: 5px 0; min-height: 34px;
+  color: #f2f6ff; font-size: 19px; font-weight: 700;
+}
+#pallet .pallet-address input::placeholder { color: #8398b3; font-weight: 500; }
+#pallet .pallet-camera { display: grid; gap: 8px; }
+#pallet #paStart { min-height: 51px; border-radius: 14px; }
+#pallet #paView {
+  position: relative; overflow: hidden; border-radius: 15px;
+  background: #050a13; border: 1px solid var(--pallet-line);
+}
+#pallet video { display: block; width: 100%; max-height: 43vh; object-fit: contain; }
+#pallet .pallet-reticle {
+  position: absolute; inset: 9% 9% 16%; border: 2px solid #78c5ff;
+  border-radius: 12px; pointer-events: none;
+}
+#pallet .pallet-camera-hint {
+  position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+  background: #0c1628e8; border-radius: 20px; padding: 4px 10px;
+  font-size: 12px; white-space: nowrap; pointer-events: none;
+}
+#pallet #paStatus { margin: 0; font-size: 13px; color: var(--pallet-muted); }
+#pallet #paStatus:empty { display: none; }
+#pallet .pallet-totals {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0;
+  padding: 13px 0;
+}
+#pallet .pallet-totals div { display: grid; text-align: center; gap: 2px; }
+#pallet .pallet-totals div + div { border-left: 1px solid var(--pallet-line); }
+#pallet .pallet-totals dt { color: var(--pallet-muted); font-size: 12px; }
+#pallet .pallet-totals dd {
+  grid-row: 1; margin: 0; font-size: 24px; font-weight: 760; font-variant-numeric: tabular-nums;
+}
+#pallet .pallet-pending {
+  margin: 0 12px; padding: 8px 0; border-top: 1px solid var(--pallet-line);
+  color: #a3d8ff; font-size: 13px; text-align: center;
+}
+#pallet .pallet-retry {
+  border-radius: 16px; border: 1px solid #745530; background: #2a2119; padding: 12px;
+}
+#pallet .pallet-retry-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#pallet .pallet-retry h2 { font-size: 15px; margin: 0; color: #ffe0ad; }
+#pallet .pallet-retry-total { background: #533c25; color: #ffe0ad; border-radius: 20px; padding: 3px 8px; font-size: 12px; }
+#pallet .pallet-retry-rows { list-style: none; margin: 8px 0 10px; padding: 0; }
+#pallet .pallet-retry-rows li {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid #59432c;
+}
+#pallet .pallet-retry-rows strong, #pallet .pallet-row strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#pallet .pallet-retry-rows span { font-size: 12px; color: #e4c49c; }
+#pallet .pallet-details { padding: 12px 14px; }
+#pallet .pallet-details summary { font-size: 14px; font-weight: 680; cursor: pointer; }
+#pallet .pallet-rows { display: grid; gap: 6px; }
+#pallet .pallet-row { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 9px 0; border-bottom: 1px solid var(--pallet-line); }
+#pallet .pallet-row-data { flex: 1; min-width: 135px; display: grid; gap: 4px; font-size: 13px; }
+#pallet .pallet-row-data span { color: var(--pallet-muted); }
+#pallet .pallet-row-actions { display: flex; gap: 6px; align-items: center; }
+#pallet .pallet-row-actions button {
+  min-height: 34px; background: #192b44; color: #e2ecfe;
+  padding: 4px 8px; border: 1px solid var(--pallet-line); border-radius: 8px;
+}
+#pallet #paEdit, #pallet .pallet-export { margin-top: 12px; }
+#pallet #paEdit label, #pallet .pallet-export label, #pallet #paEdit button { margin-top: 8px; }
+#pallet .pallet-check { display: flex; align-items: center; }
+#pallet textarea { min-height: 70px; }
+#pallet .pallet-clear {
+  display: block; min-height: 40px; margin-top: 7px; padding: 0;
+  background: transparent; border: 0; color: #ffa9b6; font-size: 13px;
+}
+#pallet [hidden] { display: none !important; }
+</style><link rel="stylesheet" href="walk.css?v=9"></head><body><main><header><div><h1>▦ CELL QR</h1><small>Генератор складских ячеек</small></div><button id="printerSettings" type="button" class="button secondary" aria-label="Настройки">⚙</button></header><nav class="nav"><button data-tab="manual" class="current">Генератор</button><button data-tab="list">Свободные</button><button data-tab="walk">Обход</button><button data-tab="pallet">Сборники</button><button data-tab="printer" class="hidden" tabindex="-1">Печать</button></nav><div class="panel visible" id="manual"><section class="types" id="types"><button class="active" data-type="ANO-CON">ANO-CON</button><button data-type="K09">K09</button><button data-type="K10">K10</button></section><section class="screen"><div class="over">НОМЕР ЯЧЕЙКИ</div><div class="display"><span id="value">ANO-CON</span><span class="cursor">▏</span></div></section><div class="center"><div class="qrbox" id="qr"><div class="placeholder">Введите номер<br>для создания QR</div></div><p class="hint"></p></div><section class="keys" id="keys" aria-label="Сенсорная клавиатура"></section><section class="actions"><button id="clear" type="button">Очистить</button><button class="primary" id="fullscreen" type="button">⛶ Увеличить QR</button></section></div>
 <div class="panel stack" id="list"><div id="connectState" class="status">Подключение к общей базе…</div><div class="list-toolbar"><button class="button secondary" id="refresh">Обновить</button><button class="button danger" id="clearAllFree">🗑 Удалить все свободные</button></div><div id="counter" class="muted"></div><div id="listItems" class="stack"></div><details class="import-accordion"><summary>＋ Добавить свободные ячейки</summary><div class="stack" style="margin-top:14px"><h3 style="margin:0">Загрузка из Телемоста</h3><p class="muted" style="margin:0">Вставь номера по одному на строку. Числа без префикса распознаются как ANO-CON.</p><textarea id="paste" placeholder="93&#10;K09-12B5&#10;K10-11A5"></textarea><button id="recognize" class="button secondary">Распознать</button><div id="preview" class="stack"></div><button id="upload" class="button hidden">Добавить проверенные ячейки</button><p class="tiny">Если вставлены старые сообщения, НЕ подтверждай повторное освобождение занятой ячейки.</p></div></details></div>
 <section class="panel" id="walk" aria-label="Обход хранения">
 <div class="walk-top"><div class="walk-zones" role="group" aria-label="Зона хранения"></div>
@@ -27,7 +111,64 @@
 <div id="walkRows"></div>
 <footer class="walk-footer"><details id="walkDetails"><summary id="walkSummary">Выписка · 0 адресов</summary><textarea id="walkExport" readonly aria-label="Готовая выписка"></textarea></details>
 <button id="walkCopy" class="button" disabled>Скопировать · 0 адресов</button><button id="walkReset" type="button">Новый обход</button><div id="walkMessage" role="status"></div></footer>
-</section><section id="pallet" class="panel stack"><label>Адрес хранения<input class="field" id="paAddr" placeholder="K10-06A4"></label><button class="button" id="paStart">Сканировать коробки</button><div id="paView" class="hidden" style="position:relative"><video id="paVideo" playsinline muted style="width:100%;max-height:48vh;object-fit:contain;background:#000"></video><div style="position:absolute;inset:8%;border:2px solid #60a5fa;border-radius:12px;pointer-events:none"></div></div><div class="status" id="paStatus" role="status">Откройте камеру и наведите на обе наклейки одной коробки.</div><button class="button secondary hidden" id="paStop">Завершить сканирование</button><details id="paEdit" class="hidden"><summary>Исправление коробки</summary><label>AN<input class="field" id="paAn"></label><label>Поставка<input class="field" id="paSupply" inputmode="numeric"></label><label>Родная поставка<input class="field" id="paParent" inputmode="numeric"></label><label>Брак <input type="checkbox" id="paBad"></label><button class="button" id="paAdd">Сохранить исправление</button></details><div id="paCount" class="status"></div><details><summary>Коробки / исправить</summary><div id="paRows" class="stack"></div></details><label>Поставки<textarea id="paOut" readonly></textarea></label><button class="button" id="paCopy">Копировать поставки</button><label>Все AN-ки<textarea id="paAns" readonly></textarea></label><button class="button secondary" id="paCopyAn">Копировать все AN-ки</button><button class="button danger" id="paReset">Очистить сборник</button></section><section id="printer" class="panel stack"><h2>Печать этикеток</h2><button id="printerBack" class="button secondary">Назад к генератору</button><div class="status">100 × 100 мм · только номер ANO-CON</div><label class="item"><span>Автопечать после размещения</span><input type="checkbox" id="printAuto"></label><div id="printStatus" class="status" role="status">Принтер не подключён</div><div id="printPreview" style="background:white;color:black;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(32px,15vw,100px);font-weight:900">300</div><button id="printConnect" class="button">Подключить принтер</button><button id="printTest" class="button secondary">Тестовая печать 300</button><button id="printLast" class="button" disabled>Печать последней этикетки</button><p class="muted">Откройте сайт в Bluefy. После перезапуска подключите принтер заново.</p></section></main><div id="teamOverlay"><h2 id="teamName"></h2><div id="teamQR"></div><button id="claim" class="button">Разместил — убрать из свободных</button><button id="teamClose" class="button secondary">Назад</button><div class="muted" id="teamFeedback"></div></div><div class="overlay" id="overlay"><h2 id="fullvalue"></h2><div id="fullqr"></div><button id="close">Закрыть</button></div><div class="toast" id="toast"></div><script src="qr-engine.js"></script><script>
+</section><section id="pallet" class="panel stack">
+  <label class="pallet-address" for="paAddr">
+    <span>Адрес хранения</span>
+    <input class="field" id="paAddr" placeholder="Например, ANO-CON300" autocapitalize="characters" autocomplete="off">
+  </label>
+
+  <div class="pallet-camera">
+    <div id="paView" class="hidden">
+      <video id="paVideo" playsinline muted></video>
+      <div class="pallet-reticle" aria-hidden="true"></div>
+      <span class="pallet-camera-hint">Обе наклейки в кадре</span>
+    </div>
+    <button class="button" id="paStart" type="button">Сканировать коробки</button>
+    <button class="button secondary hidden" id="paStop" type="button">Завершить сканирование</button>
+  </div>
+
+  <p id="paStatus" role="status"></p>
+
+  <div class="pallet-summary">
+    <dl id="paCount" class="pallet-totals">
+      <div><dt>Коробки</dt><dd id="paBoxTotal">0</dd></div>
+      <div><dt>Поставки</dt><dd id="paSupplyTotal">0</dd></div>
+      <div><dt>Брак</dt><dd id="paBadTotal">0</dd></div>
+    </dl>
+    <p id="paPending" class="pallet-pending" role="status" hidden></p>
+  </div>
+
+  <section id="paRetry" class="pallet-retry" aria-labelledby="paRetryTitle" hidden>
+    <div class="pallet-retry-header">
+      <h2 id="paRetryTitle">Пересканировать</h2>
+      <span id="paRetryTotal" class="pallet-retry-total" aria-hidden="true"></span>
+    </div>
+    <ul id="paRetryRows" class="pallet-retry-rows" aria-live="polite"></ul>
+    <button id="paRescan" class="button secondary" type="button" hidden>Повторить</button>
+  </section>
+
+  <button class="button secondary" id="paCopy" type="button">Копировать поставки</button>
+  <details id="paDetails" class="pallet-details">
+    <summary>Список и правки</summary>
+    <div id="paRows" class="pallet-rows"></div>
+    <details id="paEdit" class="hidden">
+      <summary>Исправление коробки</summary>
+      <label>AN<input class="field" id="paAn" autocapitalize="characters"></label>
+      <label>ПУО<input class="field" id="paSupply" inputmode="numeric"></label>
+      <label>Родная поставка<input class="field" id="paParent" inputmode="numeric"></label>
+      <label class="pallet-check"><input type="checkbox" id="paBad"> Брак</label>
+      <button class="button" id="paAdd" type="button">Сохранить</button>
+    </details>
+    <details class="pallet-export" id="paExport">
+      <summary>Текст для копирования</summary>
+      <label>Поставки<textarea id="paOut" readonly></textarea></label>
+      <label>Номера коробок<textarea id="paAns" readonly></textarea></label>
+      <button class="button secondary" id="paCopyAn" type="button">Копировать все AN</button>
+    </details>
+    <button id="paReset" class="pallet-clear" type="button">Очистить сборник</button>
+  </details>
+</section>
+<section id="printer" class="panel stack"><h2>Печать этикеток</h2><button id="printerBack" class="button secondary">Назад к генератору</button><div class="status">100 × 100 мм · только номер ANO-CON</div><label class="item"><span>Автопечать после размещения</span><input type="checkbox" id="printAuto"></label><div id="printStatus" class="status" role="status">Принтер не подключён</div><div id="printPreview" style="background:white;color:black;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(32px,15vw,100px);font-weight:900">300</div><button id="printConnect" class="button">Подключить принтер</button><button id="printTest" class="button secondary">Тестовая печать 300</button><button id="printLast" class="button" disabled>Печать последней этикетки</button><p class="muted">Откройте сайт в Bluefy. После перезапуска подключите принтер заново.</p></section></main><div id="teamOverlay"><h2 id="teamName"></h2><div id="teamQR"></div><button id="claim" class="button">Разместил — убрать из свободных</button><button id="teamClose" class="button secondary">Назад</button><div class="muted" id="teamFeedback"></div></div><div class="overlay" id="overlay"><h2 id="fullvalue"></h2><div id="fullqr"></div><button id="close">Закрыть</button></div><div class="toast" id="toast"></div><script src="qr-engine.js"></script><script>
 (()=>{'use strict';let type='ANO-CON',suffix='';const $=s=>document.querySelector(s),value=$('#value'),qr=$('#qr'),keys=$('#keys'),overlay=$('#overlay');const prefix=()=>type==='ANO-CON'?'ANO-CON':type+'-';function toast(s){let x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),1500)}function svgFor(txt){const engine=new window.CellQRCode(0,0);engine.addData(txt);engine.make();let n=engine.getModuleCount(),quiet=4,whole=n+quiet*2,parts=['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+whole+' '+whole+'" shape-rendering="crispEdges" aria-label="QR-код '+txt+'"><rect width="'+whole+'" height="'+whole+'" fill="white"/>'];for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(engine.isDark(r,c))parts.push('<rect x="'+(c+quiet)+'" y="'+(r+quiet)+'" width="1" height="1" fill="#000"/>');parts.push('</svg>');return parts.join('')}
 function update(){let txt=prefix()+suffix;value.textContent=txt;qr.innerHTML=suffix?svgFor(txt):'<div class="placeholder">Введите номер<br>для создания QR</div>';$('#fullscreen').disabled=!suffix;$('#fullvalue').textContent=txt;if(suffix)$('#fullqr').innerHTML=svgFor(txt)}function renderKeys(){keys.innerHTML='';let vals=['1','2','3','4','5','6','7','8','9'];if(type!=='ANO-CON')vals.push('A','B','C');vals.push('⌫','0','Очистить');for(let v of vals){let b=document.createElement('button');b.type='button';b.textContent=v;if(/[ABC]/.test(v))b.classList.add('letter');if(v==='⌫')b.classList.add('util');if(v==='Очистить')b.classList.add('util','clear');b.addEventListener('click',()=>{if(v==='⌫')suffix=suffix.slice(0,-1);else if(v==='Очистить')suffix='';else if(suffix.length<25)suffix+=v;else toast('Максимум 25 символов');update()});keys.appendChild(b)}}document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;suffix='';document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));renderKeys();update()}));$('#clear').addEventListener('click',()=>{suffix='';update()});$('#fullscreen').addEventListener('click',()=>{if(suffix)overlay.classList.add('visible')});$('#close').addEventListener('click',()=>overlay.classList.remove('visible'));renderKeys();update();if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});})();
-</script><script src="config.js?v=7"></script><script src="printer.js?v=13"></script><script src="team.js?v=13"></script><script src="walk.js?v=9"></script><script src="pallet.js?v=20"></script></body></html>
+</script><script src="config.js?v=7"></script><script src="printer.js?v=13"></script><script src="team.js?v=13"></script><script src="walk.js?v=9"></script><script src="pallet.js?v=21"></script></body></html>

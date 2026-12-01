@@ -1,4 +1,167 @@
-(()=>{'use strict';const $=id=>document.getElementById('pa'+id),key='cellqr-pallet-v14';let state={addr:'',rows:[]},stream=null,busy=false,editing=null;try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.rows))state=x}catch{};const msg=t=>$('Status').textContent=t;const digits=s=>String(s).trim().replace(/^0+/,'');function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch{msg('Не удалось сохранить локально')}}function draw(){const groups=new Map();for(const r of state.rows){if(!r.supply)continue;const k=JSON.stringify([r.supply,r.bad,r.parent]);groups.set(k,(groups.get(k)||0)+1)}$('Count').textContent=`Коробок: ${state.rows.length} · Поставок: ${new Set(state.rows.map(r=>r.supply).filter(Boolean)).size} · Брак: ${state.rows.filter(r=>r.bad).length}`;$('Out').value=[state.addr,...Array.from(groups,([k,n])=>{const [s,b,p]=JSON.parse(k);return s+(n>1?' '+n+'к':'')+(b?' брак':'')+(p?' р '+p:'')})].filter(Boolean).join('\n');$('Ans').value=state.rows.map(r=>r.an).join('\n');$('Rows').replaceChildren();for(const r of state.rows){const el=document.createElement('div');el.className='item';const t=document.createElement('span');t.textContent=r.an+' · '+(r.uncertain?'Пересканировать':r.supply||'ПУО не прочитан')+(r.bad?' брак':'')+(r.parent?' р '+r.parent:'');const b=document.createElement('button');b.textContent='Изменить';b.onclick=()=>{stop();editing=r.an;fill(r);$('Edit').classList.remove('hidden');$('Edit').open=true;$('An').scrollIntoView({block:'center'})};const d=document.createElement('button');d.textContent='Удалить';d.onclick=()=>{if(confirm('Удалить '+r.an+'?')){jobs.delete(r.an);attempts.delete(r.an);state.rows=state.rows.filter(x=>x.an!==r.an);if(editing===r.an)clear();save();draw()}};el.append(t,b,d);$('Rows').append(el)}}function fill(r){$('An').value=r.an||'';$('Supply').value=r.supply||'';$('Parent').value=r.parent||'';$('Bad').checked=!!r.bad}function clear(){editing=null;fill({});$('Edit').open=false;$('Edit').classList.add('hidden')} $('Addr').value=state.addr;$('Addr').oninput=()=>{state.addr=$('Addr').value.trim().toUpperCase();save();draw()};$('Add').onclick=()=>{const r={an:$('An').value.trim().toUpperCase(),supply:digits($('Supply').value),parent:digits($('Parent').value),bad:$('Bad').checked,scanVersion:1};if(!/^AN\d{10}$/.test(r.an)||!/^\d{7}$/.test(r.supply)||(r.parent&&!/^\d{7}$/.test(r.parent)))return msg('Проверьте AN и семизначные номера поставок');if(state.rows.some(x=>x.an===r.an&&x.an!==editing))return msg('Дубль: эта AN уже добавлена');if(editing)jobs.delete(editing);if(editing)state.rows=state.rows.map(x=>x.an===editing?r:x);else state.rows.push(r);clear();save();draw();msg('Сохранено: '+r.an);signal()};
+(() => {
+'use strict';
+
+const $ = id => document.getElementById('pa' + id);
+const key = 'cellqr-pallet-v14';
+let state = {addr: '', rows: []};
+let stream = null;
+let busy = false;
+let editing = null;
+
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (saved && Array.isArray(saved.rows)) state = saved;
+} catch {}
+
+const msg = value => { $('Status').textContent = value; };
+const digits = value => String(value).trim().replace(/^0+/, '');
+const needsRescan = row => !jobs.has(row.an) && (!row.supply || row.uncertain);
+
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    msg('Не удалось сохранить сборник');
+  }
+}
+
+function fill(row) {
+  $('An').value = row.an || '';
+  $('Supply').value = row.supply || '';
+  $('Parent').value = row.parent || '';
+  $('Bad').checked = Boolean(row.bad);
+}
+
+function clear() {
+  editing = null;
+  fill({});
+  $('Edit').open = false;
+  $('Edit').classList.add('hidden');
+}
+
+function editRow(row) {
+  stop();
+  editing = row.an;
+  fill(row);
+  $('Details').open = true;
+  $('Edit').classList.remove('hidden');
+  $('Edit').open = true;
+  $('An').scrollIntoView({block: 'center'});
+}
+
+function removeRow(row) {
+  if (!confirm('Удалить ' + row.an + '?')) return;
+  jobs.delete(row.an);
+  attempts.delete(row.an);
+  state.rows = state.rows.filter(item => item.an !== row.an);
+  if (editing === row.an) clear();
+  save();
+  refresh();
+}
+
+function element(tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  return node;
+}
+
+function renderRow(row) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'pallet-row';
+  const data = document.createElement('div');
+  data.className = 'pallet-row-data';
+  const status = jobs.has(row.an) ? 'В обработке' : needsRescan(row) ? 'Пересканировать' : '';
+  const fields = [status || row.supply, row.bad && 'брак', row.parent && ('р ' + row.parent)];
+  data.append(element('strong', row.an), element('span', fields.filter(Boolean).join(' · ')));
+  const controls = document.createElement('div');
+  controls.className = 'pallet-row-actions';
+  const edit = element('button', 'Изменить');
+  edit.type = 'button';
+  edit.onclick = () => editRow(row);
+  const remove = element('button', 'Удалить');
+  remove.type = 'button';
+  remove.onclick = () => removeRow(row);
+  controls.append(edit, remove);
+  wrapper.append(data, controls);
+  return wrapper;
+}
+
+function renderRetry(row) {
+  const item = element('li', '');
+  item.append(element('strong', row.an), element('span', row.supply ? 'Уточнить данные' : 'ПУО не прочитан'));
+  return item;
+}
+
+function refresh() {
+  const groups = new Map();
+  const supplies = new Set();
+  const retry = [];
+  let badCount = 0;
+  for (const row of state.rows) {
+    if (row.bad) badCount++;
+    if (needsRescan(row)) retry.push(row);
+    if (!row.supply) continue;
+    supplies.add(row.supply);
+    const group = JSON.stringify([row.supply, row.bad, row.parent]);
+    groups.set(group, (groups.get(group) || 0) + 1);
+  }
+
+  $('BoxTotal').textContent = state.rows.length;
+  $('SupplyTotal').textContent = supplies.size;
+  $('BadTotal').textContent = badCount;
+  $('Pending').hidden = jobs.size === 0;
+  $('Pending').textContent = jobs.size ? 'В обработке: ' + jobs.size : '';
+  $('Retry').hidden = retry.length === 0;
+  $('Rescan').hidden = !stream;
+  $('RetryTotal').textContent = retry.length;
+  $('RetryRows').replaceChildren(...retry.map(renderRetry));
+  $('Rows').replaceChildren(...state.rows.map(renderRow));
+
+  $('Out').value = [state.addr, ...Array.from(groups, ([group, count]) => {
+    const [supply, bad, parent] = JSON.parse(group);
+    return supply + (count > 1 ? ' ' + count + 'к' : '') + (bad ? ' брак' : '') + (parent ? ' р ' + parent : '');
+  })].filter(Boolean).join('\n');
+  $('Ans').value = state.rows.map(row => row.an).join('\n');
+  $('Copy').disabled = Boolean(jobs.size || retry.length || !state.addr || !state.rows.length);
+  $('CopyAn').disabled = Boolean(jobs.size || !state.rows.length);
+}
+
+$('Addr').value = state.addr;
+$('Addr').oninput = () => {
+  state.addr = $('Addr').value.trim().toUpperCase();
+  save();
+  refresh();
+};
+
+$('Add').onclick = () => {
+  const row = {
+    an: $('An').value.trim().toUpperCase(),
+    supply: digits($('Supply').value),
+    parent: digits($('Parent').value),
+    bad: $('Bad').checked,
+    scanVersion: 1
+  };
+  if (!/^AN\d{10}$/.test(row.an) || !/^\d{7}$/.test(row.supply) || (row.parent && !/^\d{7}$/.test(row.parent))) {
+    msg('Проверь AN и семизначные номера поставок');
+    return;
+  }
+  if (state.rows.some(item => item.an === row.an && item.an !== editing)) {
+    msg('Эта коробка уже добавлена');
+    return;
+  }
+  if (editing) {
+    jobs.delete(editing);
+    state.rows = state.rows.map(item => item.an === editing ? row : item);
+  } else {
+    state.rows.push(row);
+  }
+  clear();
+  save();
+  refresh();
+  msg('Сохранено');
+  signal();
+};
+
 let epoch = 0;
 let audio;
 let labelRPC, qrRPC;
@@ -28,6 +191,7 @@ function stop() {
   $('Video').srcObject = null;
   $('View').classList.add('hidden');
   $('Stop').classList.add('hidden');
+  $('Rescan').hidden = true;
   $('Start').classList.remove('hidden');
 }
 
@@ -85,12 +249,6 @@ function pixels(canvas) {
   return canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
 }
 
-function refresh() {
-  draw();
-  const unresolved = state.rows.filter(row => !row.supply || row.uncertain).length;
-  $('Count').textContent += ` · В обработке: ${jobs.size} · На повторное считывание: ${unresolved}`;
-}
-
 function addAN(an) {
   const old = state.rows.find(row => row.an === an);
   if (old) return old;
@@ -98,7 +256,7 @@ function addAN(an) {
   state.rows.push(row);
   save();
   signal();
-  msg('AN записана: ' + an + ' — следующая коробка');
+  msg('Считано ' + an);
   return row;
 }
 
@@ -110,7 +268,6 @@ function applyResult(row, result) {
   row.uncertain = Boolean(result.uncertain);
   row.scanVersion = 1;
   save();
-  if (row.uncertain || !row.supply) msg('Наведите ещё раз на обе наклейки ' + row.an);
 }
 
 async function drain() {
@@ -183,7 +340,7 @@ function scan(token) {
         enqueue('printed',null,pixels(capture),null);
       }
     } catch {
-      if (token === epoch) msg('Кадр не обработан. Наведите камеру снова.');
+      if (token === epoch) msg('Кадр не прочитан');
     } finally { waiting = false; }
   }
   requestAnimationFrame(tick);
@@ -203,7 +360,7 @@ $('Start').onclick = async () => {
     }
     readers();
     msg('Открываю камеру…');
-    labelRPC().catch(()=>{if(token===epoch)msg('Не удалось загрузить распознавание этикеток.');});
+    labelRPC().catch(()=>{if(token===epoch)msg('Распознавание не загрузилось');});
     const camera=await navigator.mediaDevices.getUserMedia({
       video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false
     });
@@ -216,7 +373,8 @@ $('Start').onclick = async () => {
     $('View').classList.remove('hidden');
     await $('Video').play();
     if (token !== epoch) return;
-    msg('Наведите камеру на обе наклейки коробки');
+    $('Rescan').hidden = false;
+    msg('');
     scan(token);
   } catch {
     if (token !== epoch) return;
@@ -224,4 +382,53 @@ $('Start').onclick = async () => {
     msg('Камера недоступна. Проверьте разрешение камеры.');
   }
 };
-$('Stop').onclick=()=>{stop();msg(jobs.size?'Камера остановлена, обработка продолжается':'Сканирование завершено')};document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='pallet')stop()}));window.addEventListener('pagehide',stop);async function copy(id){try{await navigator.clipboard.writeText($(id).value);msg('Скопировано')}catch{$(id).focus();$(id).select();msg('Выберите «Копировать» в меню iPhone')}}$('Copy').onclick=()=>{if(jobs.size)return msg('Дождитесь обработки всех кадров');if(state.rows.some(r=>!r.supply||r.uncertain))return msg('Есть коробки на повторное считывание');if(!state.addr||!state.rows.length)return msg('Укажите адрес и добавьте коробки');copy('Out')};$('CopyAn').onclick=()=>jobs.size?msg('Дождитесь обработки всех кадров'):copy('Ans');$('Reset').onclick=()=>{if(confirm('Очистить весь сборник?')){stop();jobs.clear();queue.length=0;attempts.clear();state={addr:'',rows:[]};$('Addr').value='';clear();save();draw();msg('Новый сборник')}};refresh()})();
+$('Stop').onclick = () => {
+  stop();
+  msg('');
+};
+
+$('Rescan').onclick = () => {
+  for (const row of state.rows.filter(needsRescan)) attempts.delete(row.an);
+  $('View').scrollIntoView({block: 'nearest'});
+};
+
+document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.tab !== 'pallet') stop();
+}));
+window.addEventListener('pagehide', stop);
+
+async function copy(id) {
+  try {
+    await navigator.clipboard.writeText($(id).value);
+    msg('Скопировано');
+  } catch {
+    $('Details').open = true;
+    $('Export').open = true;
+    $(id).focus();
+    $(id).select();
+    msg('Выбери «Копировать» в меню iPhone');
+  }
+}
+
+$('Copy').onclick = () => {
+  if (!$('Copy').disabled) void copy('Out');
+};
+$('CopyAn').onclick = () => {
+  if (!$('CopyAn').disabled) void copy('Ans');
+};
+$('Reset').onclick = () => {
+  if (!confirm('Очистить весь сборник?')) return;
+  stop();
+  jobs.clear();
+  queue.length = 0;
+  attempts.clear();
+  state = {addr: '', rows: []};
+  $('Addr').value = '';
+  $('Details').open = false;
+  clear();
+  save();
+  refresh();
+  msg('');
+};
+refresh();
+})();
