@@ -7,7 +7,7 @@ async function setup() {
   const [cvModule,ort,entry] = await Promise.all([
     cv,
     import(asset('ort.wasm.min.mjs')),
-    import('./scan-label-reader.mjs')
+    import('./scan-label-reader.mjs?v=2')
   ]);
   ort.env.wasm.numThreads=1;
   ort.env.wasm.wasmPaths={

@@ -243,7 +243,7 @@ function connectWorker(url) {
 }
 
 function readers() {
-  labelRPC ||= connectWorker('./scan-label-worker.js?v=1');
+  labelRPC ||= connectWorker('./scan-label-worker.js?v=2');
   qrRPC ||= connectWorker('./scan-qr-worker.js?v=1');
 }
 
@@ -265,14 +265,37 @@ function pixels(canvas) {
   return canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);
 }
 
+function printClarity(canvas, qr) {
+  const {w, h, x, y} = qr;
+  if (!(w > 0 && h > 0 && Number.isFinite(x) && Number.isFinite(y))) return 0;
+  const left = Math.max(0, Math.floor((x - 1.8 * w) * canvas.width));
+  const right = Math.min(canvas.width, Math.ceil((x + 0.45 * w) * canvas.width));
+  const top = Math.max(0, Math.floor((y - 1.5 * h) * canvas.height));
+  const bottom = Math.min(canvas.height, Math.ceil((y - 0.4 * h) * canvas.height));
+  const width = right - left;
+  const height = bottom - top;
+  if (width < 4 || height < 4) return 0;
+
+  const {data} = canvas.getContext('2d').getImageData(left, top, width, height);
+  let edges = 0;
+  let samples = 0;
+  for (let row = 1; row < height; row += 3) {
+    for (let col = 1; col < width; col += 3) {
+      const i = 4 * (row * width + col) + 1;
+      edges += Math.abs(data[i] - data[i - 4]);
+      samples++;
+    }
+  }
+  const coverage = width * height / (2.25 * w * canvas.width * 1.1 * h * canvas.height);
+  return (edges / samples) * Math.min(1, coverage);
+}
+
 function addAN(an) {
   const old = state.rows.find(row => row.an === an);
   if (old) return old;
   const row = { an, supply:'', parent:'', bad:false, uncertain:true };
   state.rows.push(row);
   save();
-  signal();
-  msg('Считано ' + an);
   return row;
 }
 
@@ -281,9 +304,15 @@ function applyResult(row, result) {
   if (result.supply) row.supply = result.supply;
   if (result.parent && !result.uncertain) row.parent = result.parent;
   row.bad ||= result.bad;
-  row.uncertain = Boolean(result.uncertain);
+  row.uncertain = Boolean(result.uncertain || (!result.supply && row.uncertain));
   row.scanVersion = 1;
   save();
+  if (result.supply && !row.uncertain) {
+    msg('Готово · ПУО ' + row.supply);
+    signal();
+  } else {
+    msg('');
+  }
 }
 
 async function drain() {
@@ -311,12 +340,23 @@ async function drain() {
   } finally { busy = false; }
 }
 
-function enqueue(key,row,frame,qr) {
-  const job = {key,row,frame,qr};
+function enqueue(key,row,frame,qr,clarity=0) {
+  const job = {key,row,frame,qr,clarity,collecting:Boolean(qr)};
   jobs.set(key,job);
-  queue.push(job);
   refresh();
-  void drain();
+  const submit = () => {
+    if (jobs.get(key) !== job) return;
+    job.collecting = false;
+    queue.push(job);
+    void drain();
+  };
+  if (job.collecting) {
+    msg('QR найден. Держи обе наклейки в кадре');
+    // Let the camera settle and keep the clearest live frame for this same AN.
+    setTimeout(submit, 300);
+  } else {
+    submit();
+  }
 }
 
 function scan(token) {
@@ -345,12 +385,21 @@ function scan(token) {
       if (token !== epoch) return;
       if (q) {
         lastQR = now;
+        const job = jobs.get(q.an);
+        if (job?.collecting) {
+          const clarity = printClarity(quick, q);
+          if (clarity >= job.clarity) {
+            job.frame = pixels(capture);
+            job.qr = q;
+            job.clarity = clarity;
+          }
+        }
         const row = state.rows.find(item=>item.an===q.an);
-        if (jobs.size >= 8 || jobs.has(q.an) || row && row.scanVersion === 1 && row.supply && !row.uncertain) return;
+        if (jobs.size >= 8 || job || row && row.scanVersion === 1 && row.supply && !row.uncertain) return;
         const attempt = attempts.get(q.an);
         if (attempt && (attempt.count >= 2 || now-attempt.time<1100)) return;
         attempts.set(q.an,{count:(attempt?.count||0)+1,time:now});
-        enqueue(q.an,row||addAN(q.an),pixels(capture),q);
+        enqueue(q.an,row||addAN(q.an),pixels(capture),q,printClarity(quick,q));
       } else if (now-lastQR>1800 && now-lastFallback>3000 && jobs.size===0) {
         lastFallback=now;
         enqueue('printed',null,pixels(capture),null);

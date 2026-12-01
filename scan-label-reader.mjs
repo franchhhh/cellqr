@@ -1,5 +1,6 @@
 const AN = /^AN\d{10}$/;
 const PRINTED = /^[ПPНH][УYΥ][ОO0][:.]?0*([1-9]\d{6})$/iu;
+const PRINTED_STRIP = /^[ПPНHNΠF1I][УYΥ][ОO0][:.]?0+([1-9]\d{6})$/iu;
 const PARENT = /^(?:[РPR][.:]?(\d{7})|(\d{7})[РPR][.:]?)$/iu;
 const BAD = /^[БB6δ][РP][АA][КK]$/iu;
 const BAD_CURSIVE = /^(?:[SБ6δ][РP][АA][КKU]|[S6δ]PAKE)$/iu;
@@ -173,7 +174,7 @@ export function prepareReader({cv,ort,makeCanvas,models}) {
             x:rect.center.x/w,y:rect.center.y/h,
             w:Math.max(...quad.map(p=>p.x))/pixels.width-Math.min(...quad.map(p=>p.x))/pixels.width,
             h:Math.max(...quad.map(p=>p.y))/pixels.height-Math.min(...quad.map(p=>p.y))/pixels.height,
-            crop
+            crop,quad
           });
         } finally { contour.delete(); }
       }
@@ -210,6 +211,31 @@ export function prepareReader({cv,ort,makeCanvas,models}) {
       .sort((a,b)=>Math.hypot(anchor.x-a.line.x,anchor.y+anchor.h-a.line.y)-
                    Math.hypot(anchor.x-b.line.x,anchor.y+anchor.h-b.line.y));
     return formatted[0]?.number||'';
+  }
+
+  async function supplyBelowAnchor(pixels, anchor) {
+    if (!anchor?.quad) return '';
+    const source = matFromRGBA(cv,pixels);
+    try {
+      const [origin, topRight, , bottomLeft] = anchor.quad;
+      const point = (x,y) => ({
+        x: origin.x + (topRight.x-origin.x)*x + (bottomLeft.x-origin.x)*y,
+        y: origin.y + (topRight.y-origin.y)*x + (bottomLeft.y-origin.y)*y
+      });
+      const votes = new Map();
+      for (const top of [.85,1,.7,1.15]) {
+        const quad = [point(-.19,top),point(1.19,top),point(1.19,top+1),point(-.19,top+1)];
+        const strip = warpLabel(cv,source,quad,makeCanvas);
+        const result = await recognize(strip);
+        const text = normalized(result.text);
+        const number = (text.match(PRINTED) || text.match(PRINTED_STRIP))?.[1];
+        if (!number || result.confidence < .83) continue;
+        const count = (votes.get(number) || 0) + 1;
+        if (count === 2) return number;
+        votes.set(number,count);
+      }
+      return '';
+    } finally {source.delete();}
   }
 
   async function checkParent(line, noteHasSecondLine=false) {
@@ -368,6 +394,12 @@ export function prepareReader({cv,ort,makeCanvas,models}) {
     anchor=selectAnchor(second,qr)||anchor;
     if(!anchor) return null;
     found ||= supply(relevantLines(second,anchor),anchor);
+    if (!found && qr) {
+      // The confirmed printed AN anchors the ПУО line of this same label.
+      const firstAnchor = selectAnchor(first,qr);
+      found = await supplyBelowAnchor(pixels,firstAnchor);
+      if (!found) found = await supplyBelowAnchor(pixels,anchor);
+    }
     const b=await classify(second,anchor,found);
     const parent=a.parent===b.parent?a.parent:b.parent&&!b.uncertain?b.parent:a.parent&&!a.uncertain?a.parent:'';
     const conflict=a.parent&&b.parent&&a.parent!==b.parent&&!a.uncertain&&!b.uncertain;

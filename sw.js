@@ -1,8 +1,8 @@
 const CACHE = 'cellqr-team-v20';
 const ASSETS = [
   './', './index.html', './qr-engine.js', './team.js?v=13', './printer.js?v=13',
-  './config.js?v=7', './walk.js?v=9', './walk.css?v=9', './pallet.js?v=22',
-  './scan-label-worker.js?v=1', './scan-qr-worker.js?v=1', './scan-label-reader.mjs'
+  './config.js?v=7', './walk.js?v=9', './walk.css?v=9', './pallet.js?v=23',
+  './scan-label-worker.js?v=2', './scan-qr-worker.js?v=1', './scan-label-reader.mjs?v=2'
 ];
 
 self.addEventListener('install', event => {
