@@ -164,6 +164,7 @@ $('Add').onclick = () => {
 
 let epoch = 0;
 let audio;
+let scanTone;
 let labelRPC, qrRPC;
 const queue = [];
 const jobs = new Map();
@@ -175,12 +176,27 @@ function signal() {
     if (!audio || audio.state !== 'running') return;
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
-    oscillator.frequency.value = 1050;
-    gain.gain.value = 0.18;
+    const now = audio.currentTime;
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(1080, now);
+    oscillator.frequency.setValueAtTime(1480, now + 0.11);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.74, now + 0.006);
+    gain.gain.setValueAtTime(0.74, now + 0.071);
+    gain.gain.linearRampToValueAtTime(0, now + 0.086);
+    gain.gain.setValueAtTime(0, now + 0.11);
+    gain.gain.linearRampToValueAtTime(0.74, now + 0.116);
+    gain.gain.setValueAtTime(0.74, now + 0.2);
+    gain.gain.linearRampToValueAtTime(0, now + 0.22);
     oscillator.connect(gain);
     gain.connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(audio.currentTime + 0.13);
+    scanTone?.stop(now);
+    scanTone = oscillator;
+    oscillator.onended = () => {
+      if (scanTone === oscillator) scanTone = null;
+    };
+    oscillator.start(now);
+    oscillator.stop(now + 0.22);
   } catch {}
 }
 
