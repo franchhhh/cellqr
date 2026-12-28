@@ -1,5 +1,12 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id);if(!$ ('cfInput'))return;
+// Автоматически увеличиваем поле исходного списка по мере ввода/вставки.
+const sourceBox=$('cfInput');
+function fitSourceBox(){sourceBox.style.height='auto';sourceBox.style.height=Math.max(180,sourceBox.scrollHeight)+'px'}
+sourceBox.addEventListener('input',fitSourceBox);
+sourceBox.addEventListener('change',fitSourceBox);
+window.addEventListener('resize',fitSourceBox);
+requestAnimationFrame(fitSourceBox);
 const cellRe=/\bK(?:09|10)-\d{2}[ABC]S?\d\b/gi;
 const anRe=/\bAN\d{10}\b/gi;
 // Только «Р.» — родная/основная поставка. «Д.» — допоставка, её намеренно игнорируем.
