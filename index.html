@@ -86,66 +86,45 @@ textarea{line-height:1.5}
 @media(min-width:650px){main{padding-left:22px;padding-right:22px}.nav{bottom:14px}}
 @media(max-height:730px){main{padding-top:calc(env(safe-area-inset-top) + 12px);padding-bottom:calc(env(safe-area-inset-bottom) + 105px)}}
 
-/* V28 FIX: нижняя навигация вынесена из main — стабильная fixed-позиция в iOS */
-main{
-  padding-bottom:calc(env(safe-area-inset-bottom) + 154px)!important;
-}
+/* V30: стабильная нижняя панель для iOS Safari / PWA */
+:root{--cellqr-vv-bottom:0px}
+main{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
 body>.nav{
   position:fixed!important;
   z-index:1000!important;
-  left:50%!important;
-  right:auto!important;
-  bottom:0!important;
-  transform:translateX(-50%);
-  width:min(100%,620px);
-  max-width:620px;
-  margin:0!important;
-  padding:7px 7px calc(env(safe-area-inset-bottom) + 8px)!important;
+  left:0!important;right:0!important;
+  bottom:var(--cellqr-vv-bottom,0px)!important;
+  transform:none!important;
+  width:100%!important;max-width:620px!important;
+  margin:0 auto!important;
+  height:calc(82px + env(safe-area-inset-bottom));
+  box-sizing:border-box!important;
+  padding:7px 7px calc(7px + env(safe-area-inset-bottom))!important;
   display:grid!important;
   grid-template-columns:repeat(5,minmax(0,1fr))!important;
-  gap:3px!important;
+  align-items:stretch!important;gap:3px!important;
   border:1px solid rgba(220,235,255,.2)!important;
   border-bottom:0!important;
   border-radius:23px 23px 0 0!important;
-  background:rgba(10,25,45,.92)!important;
+  background:rgba(10,25,45,.94)!important;
   box-shadow:0 -8px 32px rgba(0,0,0,.24)!important;
   backdrop-filter:blur(24px) saturate(155%)!important;
   -webkit-backdrop-filter:blur(24px) saturate(155%)!important;
-  isolation:isolate;
+  isolation:isolate;overflow:hidden;
 }
-body>.nav button,
-body>.nav button:not(.hidden){
-  min-width:0!important;
-  min-height:58px;
-  flex:none!important;
-  display:flex!important;
-  flex-direction:column!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:4px!important;
-  padding:7px 2px!important;
-  border:0!important;
-  border-radius:16px!important;
-  background:transparent!important;
-  color:#a9bdd8!important;
-  font-size:10px!important;
-  font-weight:650!important;
-  line-height:1.1!important;
-  white-space:nowrap!important;
+body>.nav button,body>.nav button:not(.hidden){
+  min-width:0!important;min-height:0!important;height:100%!important;
+  flex:none!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:4px!important;
+  padding:5px 1px!important;border:0!important;border-radius:16px!important;
+  background:transparent!important;color:#a9bdd8!important;
+  font-size:10px!important;font-weight:650!important;line-height:1.1!important;
+  white-space:nowrap!important;overflow:hidden!important;
 }
 body>.nav button i{font-size:21px!important;line-height:1.1!important}
 body>.nav button span{font-size:10px!important}
-body>.nav button.current{
-  background:linear-gradient(145deg,rgba(113,177,255,.3),rgba(67,119,204,.16))!important;
-  color:#fff!important;
-  box-shadow:inset 0 0 0 1px rgba(177,214,255,.17)!important;
-}
-@media(min-width:650px){
-  body>.nav{bottom:0!important}
-}
-@media(max-height:730px){
-  main{padding-bottom:calc(env(safe-area-inset-bottom) + 142px)!important}
-}
+body>.nav button.current{background:linear-gradient(145deg,rgba(113,177,255,.3),rgba(67,119,204,.16))!important;color:#fff!important;box-shadow:inset 0 0 0 1px rgba(177,214,255,.17)!important}
+@media(max-height:730px){main{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}body>.nav{height:calc(76px + env(safe-area-inset-bottom))}}
 </style><link rel="stylesheet" href="walk.css?v=9"></head><body><main><header><div><h1>▦ CELL QR</h1><small>Генератор складских ячеек</small></div></header><div class="panel visible" id="manual"><section class="types" id="types"><button class="active" data-type="ANO-CON">ANO-CON</button><button data-type="K09">K09</button><button data-type="K10">K10</button></section><section class="screen"><div class="over">НОМЕР ЯЧЕЙКИ</div><div class="display"><span id="value">ANO-CON</span><span class="cursor">▏</span></div></section><div class="center"><div class="qrbox" id="qr"><div class="placeholder">Введите номер<br>для создания QR</div></div><p class="hint"></p></div><section class="keys" id="keys" aria-label="Сенсорная клавиатура"></section><section class="actions"><button id="clear" type="button">Очистить</button><button class="primary" id="fullscreen" type="button">⛶ Увеличить QR</button></section></div>
 <div class="panel stack" id="list"><div id="connectState" class="status">Подключение к общей базе…</div><div class="list-toolbar"><button class="button secondary" id="refresh">Обновить</button><button class="button danger" id="clearAllFree">🗑 Удалить все свободные</button></div><div id="counter" class="muted"></div><div id="listItems" class="stack"></div><details class="import-accordion"><summary>＋ Добавить свободные ячейки</summary><div class="stack" style="margin-top:14px"><h3 style="margin:0">Загрузка из Телемоста</h3><p class="muted" style="margin:0">Вставь номера по одному на строку. Числа без префикса распознаются как ANO-CON.</p><textarea id="paste" placeholder="93&#10;K09-12B5&#10;K10-11A5"></textarea><button id="recognize" class="button secondary">Распознать</button><div id="preview" class="stack"></div><button id="upload" class="button hidden">Добавить проверенные ячейки</button><p class="tiny">Если вставлены старые сообщения, НЕ подтверждай повторное освобождение занятой ячейки.</p></div></details></div>
 <section class="panel" id="walk" aria-label="Обход хранения">
@@ -165,4 +144,27 @@ body>.nav button.current{
 function update(){let txt=prefix()+suffix;value.textContent=txt;qr.innerHTML=suffix?svgFor(txt):'<div class="placeholder">Введите номер<br>для создания QR</div>';$('#fullscreen').disabled=!suffix;$('#fullvalue').textContent=txt;if(suffix)$('#fullqr').innerHTML=svgFor(txt)}function renderKeys(){keys.innerHTML='';let vals=['1','2','3','4','5','6','7','8','9'];if(type!=='ANO-CON')vals.push('A','B','C');vals.push('⌫','0','Очистить');for(let v of vals){let b=document.createElement('button');b.type='button';b.textContent=v;if(/[ABC]/.test(v))b.classList.add('letter');if(v==='⌫')b.classList.add('util');if(v==='Очистить')b.classList.add('util','clear');b.addEventListener('click',()=>{if(v==='⌫')suffix=suffix.slice(0,-1);else if(v==='Очистить')suffix='';else if(suffix.length<25)suffix+=v;else toast('Максимум 25 символов');update()});keys.appendChild(b)}}document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{type=b.dataset.type;suffix='';document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));renderKeys();update()}));$('#clear').addEventListener('click',()=>{suffix='';update()});$('#fullscreen').addEventListener('click',()=>{if(suffix)overlay.classList.add('visible')});$('#close').addEventListener('click',()=>overlay.classList.remove('visible'));renderKeys();update();if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});})();
 </script><script src="config.js?v=7"></script><script src="team.js?v=13"></script><script src="walk.js?v=9"></script><script src="pallet.js?v=27"></script><script src="cellfilter.js?v=27"></script><script>
 (()=>{const tabs=[...document.querySelectorAll('.nav [data-tab]')];tabs.forEach(btn=>btn.addEventListener('click',()=>{const id=btn.dataset.tab;document.querySelectorAll('main>.panel').forEach(p=>p.classList.toggle('visible',p.id===id));tabs.forEach(t=>t.classList.toggle('current',t===btn));window.scrollTo({top:0,behavior:'smooth'});}));})();
+</script><script>
+(()=>{
+  const nav=document.querySelector('body>.nav');
+  if(!nav)return;
+  let raf=0;
+  const sync=()=>{
+    cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(()=>{
+      const vv=window.visualViewport;
+      if(!vv){document.documentElement.style.setProperty('--cellqr-vv-bottom','0px');return;}
+      // iOS can move/resize the visual viewport while the page is being flick-scrolled.
+      // Keep the bar attached to the visible screen edge, not the stale layout viewport.
+      const gap=Math.max(0,window.innerHeight-(vv.height+vv.offsetTop));
+      document.documentElement.style.setProperty('--cellqr-vv-bottom',gap+'px');
+    });
+  };
+  sync();
+  window.addEventListener('resize',sync,{passive:true});
+  window.addEventListener('orientationchange',()=>setTimeout(sync,80),{passive:true});
+  window.addEventListener('scroll',sync,{passive:true});
+  if(window.visualViewport){visualViewport.addEventListener('resize',sync,{passive:true});visualViewport.addEventListener('scroll',sync,{passive:true});}
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
+})();
 </script></body></html>
