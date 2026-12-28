@@ -1,4 +1,4 @@
-const CACHE='cellqr-team-v27';
+const CACHE='cellqr-team-v28';
 const ASSETS=['./','./index.html','./qr-engine.js','./team.js?v=13','./printer.js?v=13','./config.js?v=7','./walk.js?v=9','./walk.css?v=9','./pallet.js?v=27','./cellfilter.js?v=27'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(async c=>{await c.addAll(ASSETS);await Promise.allSettled(['./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'].map(u=>c.add(u)));}).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('cellqr-team-')&&k!==CACHE).map(k=>caches.delete(k))))])));
